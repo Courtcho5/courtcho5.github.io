@@ -882,6 +882,23 @@ a.project-card:hover .project-card__title {
     box-shadow: var(--shadow);
 }
 
+/* Hero video — spans the container width but is capped in height so it never
+   fills the viewport; letterboxed on the sunk surface when the cap kicks in. */
+.case-hero__video {
+    margin: var(--space-7) 0 0;
+}
+
+.case-hero__video video {
+    display: block;
+    width: 100%;
+    max-height: min(70vh, 40rem);
+    object-fit: contain;
+    background: #000;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--rule);
+    box-shadow: var(--shadow);
+}
+
 /* --- Project metadata ------------------------------------------------------- */
 
 .meta {
@@ -1030,35 +1047,7 @@ a.project-card:hover .project-card__title {
     text-align: left;
 }
 
-.case-hero__video {
-    width: 50%;              /* about half the container */
-    min-width: 320px;        /* don't get too small on narrow screens */
-    margin: 2rem auto;       /* centered; change to "2rem 0" to left-align */
-}
 
-.case-hero__video video {
-    display: block;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    object-fit: cover;
-    border-radius: 12px;
-    background: #000;
-}
-
-.case-hero__video figcaption {
-    margin-top: 0.5rem;
-    font-size: 0.875rem;
-    opacity: 0.7;
-    text-align: center;
-}
-
-/* Full width on phones/tablets */
-@media (max-width: 768px) {
-    .case-hero__video {
-        width: 100%;
-        min-width: 0;
-    }
-}
 
 /* --- Results / stats -------------------------------------------------------------- */
 
