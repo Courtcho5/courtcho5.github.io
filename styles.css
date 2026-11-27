@@ -485,7 +485,7 @@ body.has-hero .site-nav:not(.is-scrolled) .theme-toggle:hover {
     min-height: min(82vh, 720px);
     background-image:
         linear-gradient(180deg, rgba(11, 12, 16, 0.25) 0%, rgba(11, 12, 16, 0.55) 55%, rgba(11, 12, 16, 0.96) 100%),
-        url('profile.JPG');
+        url('home-page.png');
     background-size: cover;
     background-position: top center;
 }
