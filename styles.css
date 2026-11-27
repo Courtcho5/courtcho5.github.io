@@ -885,13 +885,21 @@ a.project-card:hover .project-card__title {
 /* Hero video — spans the container width but is capped in height so it never
    fills the viewport; letterboxed on the sunk surface when the cap kicks in. */
 .case-hero__video {
-    margin: var(--space-7) 0 0;
+    margin: var(--space-6) 0 0;
+    width: 100%;
+    max-width: 44rem;
+    min-width: 0;
 }
 
+/* Fixed 16:9 box so the video's intrinsic pixel size can never push the
+   layout wider or taller than this. */
 .case-hero__video video {
     display: block;
     width: 100%;
-    max-height: min(70vh, 40rem);
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-height: 50vh;
     object-fit: contain;
     background: #000;
     border-radius: var(--radius-lg);
