@@ -340,46 +340,6 @@ long radiansToSteps(float rad) {
 
             </section>
 
-            <!-- ===== Safety ===== -->
-            <section class="case-section">
-                <h2>Refusing Bad Commands</h2>
-                <p class="lead">
-                    The most useful thing the controller does is decline to move.
-                </p>
-                <p>
-                    A solution that is mathematically valid can still be mechanically impossible. The
-                    solver runs three reachability checks before it computes anything, and a full
-                    joint-limit sweep before it returns:
-                </p>
-
-                <div class="features">
-                    <div class="feature">
-                        <h4>Out of reach</h4>
-                        <p>Target further than <code>L1 + L2</code> from the shoulder — reports the actual maximum reach so the operator knows how far to back off.</p>
-                    </div>
-                    <div class="feature">
-                        <h4>Too close to the base</h4>
-                        <p>Target inside <code>|L1 − L2|</code>, the dead zone the two links cannot fold tightly enough to enter.</p>
-                    </div>
-                    <div class="feature">
-                        <h4>Wrist overshoot</h4>
-                        <p>Effective reach goes negative — the horizontal wrist would extend past the target rather than up to it.</p>
-                    </div>
-                    <div class="feature">
-                        <h4>Joint limit violation</h4>
-                        <p>Every joint checked against its mechanical travel. The error names each offending joint, its computed angle, and its permitted range.</p>
-                    </div>
-                </div>
-
-                <p>
-                    Critically, a violation aborts the entire move rather than clamping the offending
-                    joint. A clamped joint produces a pose that is silently wrong — the gripper ends up
-                    somewhere other than where it was told to go, which is far more dangerous than a
-                    refusal. The solver returns a <code>(result, error)</code> pair where exactly one is
-                    ever populated, so a caller cannot accidentally use a failed result.
-                </p>
-            </section>
-
             <!-- ===== Simulated Use ===== -->
             <section class="case-section">
                 <h2>The Control Application</h2>
@@ -455,28 +415,138 @@ long radiansToSteps(float rad) {
                     <li><strong>Real arm lagging the twin.</strong> The steppers are slower than hand input. I
                     rate-limited the commanded angle and clamped limits on both the Unity and Arduino sides.</li>
                 </ul>
-
-                <h3>What I learned</h3>
-                <ul>
-                    <li>Check units at every handoff: CAD/STL, Blender, FBX, Unity.</li>
-                    <li>Pivots and parent hierarchy matter more than mesh quality for a kinematic model.</li>
-                    <li>Measure axes in the target engine rather than assuming they match the source tool.</li>
-                    <li>The twin shows commanded angles, not true position. Open-loop steppers can lose steps.</li>
-                </ul>
                 <p>
-                    <strong>Next steps:</strong> limit-switch homing, two-way position feedback, and an upgrade to
-                    NEMA 17 steppers or servos with feedback.
-                    <a href="REPO_URL">Source on GitHub</a> <span class="asset-placeholder__note">[REPO URL]</span>
+                    <strong>Next steps:</strong> Iterate and improve mechanical design (gripper), program repeatible movement, two-way feedback (real state reporting, try analytical IK)
                 </p>
 
-                <div class="callout">
-                    <span class="callout__label">Design decision</span>
-                    <p>
-                        Calculate and send are two separate buttons. The operator sees the joint angles the
-                        solver produced and can sanity-check them against the physical arm before anything
-                        actually moves. One extra click costs nothing; a surprise full-speed move into the
-                        table costs a rebuild.
-                    </p>
+                <h3>The Unity Arm Controller</h3>
+                <p>
+                    <code>ArmController</code> is the one script that connects the twin to the real arm. Each joint's
+                    rest rotation is cached in <code>Awake</code>, and the three angles are clamped to per-joint limits
+                    and applied relative to that rest pose, with the axis (and whether it is in parent or local space)
+                    exposed in the Inspector. When serial is enabled, the script does not send the target angle directly.
+                    It moves a separate commanded angle toward the target at <code>maxDegPerSec</code>, so the real arm
+                    is never asked to move faster than the motors can follow, and it sends a
+                    <code>"a1,a2,a3"</code> line only when a value has changed by more than 0.2&deg; (at most every 50 ms).
+                    A start-up delay gives the Arduino time to reset after the port opens. The twin therefore shows
+                    the target pose instantly, while the hardware follows at a safe speed.
+                </p>
+                <div class="code-block code-block--scroll">
+                    <pre><code>using System.Globalization;
+using System.IO.Ports;
+using UnityEngine;
+
+public class ArmController : MonoBehaviour
+{
+    public Transform joint1, joint2, joint3;   // servo1, l1, L2
+    public Vector3 axis1 = new Vector3(0, 0, 1);
+    public Vector3 axis2 = new Vector3(0, 1, 0);
+    public Vector3 axis3 = new Vector3(0, 1, 0);
+    public bool parentSpace1, parentSpace2, parentSpace3;
+
+    public float a1, a2, a3;
+    public Vector2 limits1 = new Vector2(-90, 90);
+    public Vector2 limits2 = new Vector2(-45, 90);
+    public Vector2 limits3 = new Vector2(-90, 90);
+
+    public bool useSerial = false;
+    public string portName = "COM4";
+    public float startupDelay = 3f;
+    public float maxDegPerSec = 35f;   // must be at or below what the motors can do
+
+    Quaternion r1, r2, r3;
+    SerialPort sp;
+    float lastSend, openTime;
+    float c1, c2, c3;      // commanded angles, slewed toward a1..a3
+    float s1, s2, s3;      // last values actually sent
+    string status = "";
+
+    void Awake()
+    {
+        r1 = joint1.localRotation;
+        r2 = joint2.localRotation;
+        r3 = joint3.localRotation;
+    }
+
+    void Start()
+    {
+        if (!useSerial) return;
+        try
+        {
+            sp = new SerialPort(portName, 115200);
+            sp.NewLine = "\n";
+            sp.DtrEnable = true;
+            sp.RtsEnable = true;
+            sp.WriteTimeout = 200;
+            sp.Open();
+            openTime = Time.time;
+            c1 = c2 = c3 = 0f;   // the real arm powers up at zero
+            Debug.Log("Serial opened on " + portName);
+        }
+        catch (System.Exception e) { Debug.LogWarning(e.Message); }
+    }
+
+    Quaternion Rot(Quaternion rest, float a, Vector3 ax, bool parentSpace) =&gt;
+        parentSpace ? Quaternion.AngleAxis(a, ax.normalized) * rest
+                    : rest * Quaternion.AngleAxis(a, ax.normalized);
+
+    public void Apply()
+    {
+        a1 = Mathf.Clamp(a1, limits1.x, limits1.y);
+        a2 = Mathf.Clamp(a2, limits2.x, limits2.y);
+        a3 = Mathf.Clamp(a3, limits3.x, limits3.y);
+        joint1.localRotation = Rot(r1, a1, axis1, parentSpace1);
+        joint2.localRotation = Rot(r2, a2, axis2, parentSpace2);
+        joint3.localRotation = Rot(r3, a3, axis3, parentSpace3);
+    }
+
+    public Transform GetJoint(int j) =&gt; j == 1 ? joint1 : j == 2 ? joint2 : joint3;
+    public float GetAngle(int j) =&gt; j == 1 ? a1 : j == 2 ? a2 : a3;
+    public void SetAngle(int j, float v) { if (j == 1) a1 = v; else if (j == 2) a2 = v; else a3 = v; }
+
+    public Vector3 WorldAxis(int j)
+    {
+        Transform t = GetJoint(j);
+        Quaternion rest = j == 1 ? r1 : j == 2 ? r2 : r3;
+        Vector3 ax = (j == 1 ? axis1 : j == 2 ? axis2 : axis3).normalized;
+        bool ps = j == 1 ? parentSpace1 : j == 2 ? parentSpace2 : parentSpace3;
+        return t.parent.rotation * (ps ? ax : rest * ax);
+    }
+
+    static string F(float v) =&gt; v.ToString("F1", CultureInfo.InvariantCulture);
+
+    void Update()
+    {
+        Apply();
+
+        if (sp != null &amp;&amp; sp.IsOpen &amp;&amp; Time.time - openTime &gt; startupDelay)
+        {
+            // move the commanded angle toward the target at a speed the motors can follow
+            float step = maxDegPerSec * Time.deltaTime;
+            c1 = Mathf.MoveTowards(c1, a1, step);
+            c2 = Mathf.MoveTowards(c2, a2, step);
+            c3 = Mathf.MoveTowards(c3, a3, step);
+
+            if (Time.time - lastSend &gt; 0.05f &amp;&amp;
+                (Mathf.Abs(c1 - s1) &gt; 0.2f || Mathf.Abs(c2 - s2) &gt; 0.2f || Mathf.Abs(c3 - s3) &gt; 0.2f))
+            {
+                try
+                {
+                    sp.WriteLine(F(c1) + "," + F(c2) + "," + F(c3));
+                    s1 = c1; s2 = c2; s3 = c3;
+                }
+                catch (System.Exception e) { Debug.LogWarning(e.Message); }
+                lastSend = Time.time;
+            }
+            status = "target " + F(a1) + "," + F(a2) + "," + F(a3) + "   sent " + F(s1) + "," + F(s2) + "," + F(s3);
+        }
+        else if (useSerial) status = "serial: waiting...";
+    }
+
+    void OnGUI() { if (useSerial) GUI.Label(new Rect(10, 35, 800, 25), status); }
+
+    void OnApplicationQuit() { if (sp != null &amp;&amp; sp.IsOpen) sp.Close(); }
+}</code></pre>
                 </div>
             </section>
 
