@@ -388,7 +388,7 @@ long radiansToSteps(float rad) {
                     microcontroller over serial:
                 </p>
 
-                <h3>Blender to Unity: building the digital twin</h3>
+                <h3>Building the digital twin in Unity</h3>
                 <p>
                     The goal was a Unity model that moves exactly like the printed arm, driven by the same
                     joint angles. Hand gestures from a webcam (Python, OpenCV, MediaPipe) go to Unity over UDP,
@@ -396,20 +396,18 @@ long radiansToSteps(float rad) {
                 </p>
                 <p>
                     I imported my STL parts into Blender, scaled by 0.001 because STLs are in millimeters and
-                    Blender assumes meters, and checked real dimensions in the N panel (a 102 mm link reads
-                    0.102 m). I assembled the arm with the base at the world origin. I then set each part's origin
-                    at its joint pivot by selecting the hole's edge loop, using Cursor to Selected, then Origin to
-                    3D Cursor. Last, I parented the chain Base &gt; Turntable &gt; Link 1 &gt; Link 2 and rotated each
+                    Blender assumes meters. I assembled the arm with the base at the world origin. I then set each part's origin
+                    at its joint pivot by selecting the hole's edge loop. Last, I parented the chain Base &gt; Turntable &gt; Link 1 &gt; Link 2 and rotated each
                     joint to confirm its children followed. I exported meshes only as FBX.
                 </p>
 
-                <div class="asset-placeholder">
-                    <strong>[Image placeholder]</strong> Blender screenshot showing joint pivots and the parent
-                    hierarchy. <span>PATH_OR_URL</span>
-                </div>
+                <figure class="case-figure">
+                    <img src="blender-demo.png" alt="The arm model in Blender, with joint pivots set and parts parented as a chain" loading="lazy" />
+                    <figcaption class="caption">The assembled arm in Blender, with the base at the world origin.</figcaption>
+                </figure>
 
                 <p>
-                    In Unity I found each joint's axis by dragging the Inspector rotation fields. A short
+                    In Unity I found each joint's axis using the inspector panel. A short
                     <code>ArmController</code> C# script stores each joint's rest rotation and applies limited
                     angles relative to it. A CCD inverse kinematics script reads the real transforms, so it respects
                     the Blender pivots without needing link lengths.
@@ -429,14 +427,18 @@ long radiansToSteps(float rad) {
                     </table>
                 </div>
 
-                <div class="asset-placeholder">
-                    <strong>[Image placeholder]</strong> Unity screenshot of the digital twin.
-                    <span>PATH_OR_URL</span>
-                </div>
-                <div class="asset-placeholder">
-                    <strong>[Video placeholder]</strong> Demo: hand gesture driving the twin and the real arm.
-                    <span>PATH_OR_URL</span>
-                </div>
+                <figure class="case-figure">
+                    <video controls muted loop playsinline preload="metadata" aria-label="Initial Unity proof of concept: the arm moving to a target">
+                        <source src="unity-target-demo.mp4" type="video/mp4" />
+                    </video>
+                    <figcaption class="caption">Initial Unity proof of concept: the twin's CCD solver reaching a target.</figcaption>
+                </figure>
+                <figure class="case-figure">
+                    <video controls muted loop playsinline preload="metadata" aria-label="Webcam hand tracking driving the Unity digital twin">
+                        <source src="democontrols.mp4" type="video/mp4" />
+                    </video>
+                    <figcaption class="caption">Hand tracking from the webcam driving the digital twin.</figcaption>
+                </figure>
 
                 <h3>Problems I solved</h3>
                 <ul>

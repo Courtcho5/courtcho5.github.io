@@ -1030,6 +1030,24 @@ a.project-card:hover .project-card__title {
     text-align: center;
 }
 
+/* Inline figure (image or video) inside a case-study section. */
+.case-figure {
+    margin: var(--space-5) 0;
+}
+
+.case-figure img,
+.case-figure video {
+    display: block;
+    width: 100%;
+    max-height: 60vh;
+    object-fit: contain;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--rule);
+    background: var(--surface-sunk);
+}
+
+.case-figure video { background: #000; }
+
 /* Marks an image/video slot that hasn't been filled in yet — delete once real media is added. */
 .asset-placeholder {
     margin-block: var(--space-5);
