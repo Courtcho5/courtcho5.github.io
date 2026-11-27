@@ -74,6 +74,10 @@
                     <div class="meta__label">Source</div>
                     <div class="meta__value"><a href="arm_controller.py">arm_controller.py</a></div>
                 </div>
+                <div>
+                    <div class="meta__label">Timeline</div>
+                    <div class="meta__value">2 weeks</div>
+                </div>
             </section>
 
             <!-- ===== Learnings ===== -->
@@ -83,7 +87,7 @@
                     After taking <a href="https://catalog.northeastern.edu/course-descriptions/me/" target="_blank" rel="noopener">ME 5250 Robotic Mechanics and Controls</a> at Northeastern University. I sought a way to apply the concepts from class to a personal project. I landed on designing a 3-DOF arm with the accompanying C++ code. 
                 </p>
                 <p>
-                    There were 3 goals in this 1 month project. 
+                    There were 3 goals in this 2 week project. 
                 </p>
                 <ul>
                     <li>Design a simple 3 DOF robot.</li>
@@ -383,9 +387,86 @@ long radiansToSteps(float rad) {
                     CAD designs were rendered in Blender then imported into Unity with kinematics to form a desktop application that talks to the arm's
                     microcontroller over serial:
                 </p>
-                <p>blender</p>
-                <p>unity</p>
-                
+
+                <h3>Blender to Unity: building the digital twin</h3>
+                <p>
+                    The goal was a Unity model that moves exactly like the printed arm, driven by the same
+                    joint angles. Hand gestures from a webcam (Python, OpenCV, MediaPipe) go to Unity over UDP,
+                    and the resulting angles go to the Arduino over serial.
+                </p>
+                <p>
+                    I imported my STL parts into Blender, scaled by 0.001 because STLs are in millimeters and
+                    Blender assumes meters, and checked real dimensions in the N panel (a 102 mm link reads
+                    0.102 m). I assembled the arm with the base at the world origin. I then set each part's origin
+                    at its joint pivot by selecting the hole's edge loop, using Cursor to Selected, then Origin to
+                    3D Cursor. Last, I parented the chain Base &gt; Turntable &gt; Link 1 &gt; Link 2 and rotated each
+                    joint to confirm its children followed. I exported meshes only as FBX.
+                </p>
+
+                <div class="asset-placeholder">
+                    <strong>[Image placeholder]</strong> Blender screenshot showing joint pivots and the parent
+                    hierarchy. <span>PATH_OR_URL</span>
+                </div>
+
+                <p>
+                    In Unity I found each joint's axis by dragging the Inspector rotation fields. A short
+                    <code>ArmController</code> C# script stores each joint's rest rotation and applies limited
+                    angles relative to it. A CCD inverse kinematics script reads the real transforms, so it respects
+                    the Blender pivots without needing link lengths.
+                </p>
+
+                <div class="spec-table-wrap">
+                    <table class="spec-table">
+                        <caption class="caption" style="text-align:left; margin-bottom: 0.75rem;">Joint axes measured in Unity</caption>
+                        <thead>
+                            <tr><th>Joint</th><th>Parent</th><th>Rotation axis</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Turntable</td><td>Base</td><td>Z</td></tr>
+                            <tr><td>Shoulder (Link 1)</td><td>Turntable</td><td>Y</td></tr>
+                            <tr><td>Elbow (Link 2)</td><td>Link 1</td><td>Y</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="asset-placeholder">
+                    <strong>[Image placeholder]</strong> Unity screenshot of the digital twin.
+                    <span>PATH_OR_URL</span>
+                </div>
+                <div class="asset-placeholder">
+                    <strong>[Video placeholder]</strong> Demo: hand gesture driving the twin and the real arm.
+                    <span>PATH_OR_URL</span>
+                </div>
+
+                <h3>Problems I solved</h3>
+                <ul>
+                    <li><strong>Arm invisible in Unity.</strong> The model arrived 1000x too large (mm read as meters),
+                    so the camera sat inside the mesh and backface culling hid it. I scaled the root to 0.001 and
+                    compared against a 1 m cube. The root cause was the Blender unit scale at export.</li>
+                    <li><strong>Joints rotating around the wrong point.</strong> Origins were at the part tips, not the
+                    holes. Snapping the 3D cursor to the hole's edge loop fixed it.</li>
+                    <li><strong>Arm snapping to a strange pose on Play.</strong> My first script set absolute Euler
+                    angles, overwriting the imported rotations. I now cache each rest rotation and apply angles
+                    relative to it.</li>
+                    <li><strong>Axes differing between Blender and Unity.</strong> I measured them in the Inspector
+                    instead of assuming, and exposed them as editable fields.</li>
+                    <li><strong>Real arm lagging the twin.</strong> The steppers are slower than hand input. I
+                    rate-limited the commanded angle and clamped limits on both the Unity and Arduino sides.</li>
+                </ul>
+
+                <h3>What I learned</h3>
+                <ul>
+                    <li>Check units at every handoff: CAD/STL, Blender, FBX, Unity.</li>
+                    <li>Pivots and parent hierarchy matter more than mesh quality for a kinematic model.</li>
+                    <li>Measure axes in the target engine rather than assuming they match the source tool.</li>
+                    <li>The twin shows commanded angles, not true position. Open-loop steppers can lose steps.</li>
+                </ul>
+                <p>
+                    <strong>Next steps:</strong> limit-switch homing, two-way position feedback, and an upgrade to
+                    NEMA 17 steppers or servos with feedback.
+                    <a href="REPO_URL">Source on GitHub</a> <span class="asset-placeholder__note">[REPO URL]</span>
+                </p>
+
                 <div class="callout">
                     <span class="callout__label">Design decision</span>
                     <p>
